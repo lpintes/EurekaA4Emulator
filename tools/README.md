@@ -49,6 +49,46 @@ Overené v emulátore (HANDOFF 6.55): na našej ROM zapíše `A4ROM.DMP` s MD5
 27C256, Advanced English, neznáme rozloženie a nečakanú mapu pamäte
 emulátor nemodeluje; overené sú mutáciou.
 
+## `clktest/` — ako sa správa obvod hodín na skutočnej Eurece
+
+`CLKTEST.COM` (zdroják `clktest.s`, zostaví `build.sh` ako pri `dumprom`)
+zisťuje to, v čom sa datasheet ICM7170 a model emulátora líšia (HANDOFF
+6.63). **Na skutočnej Eurece zatiaľ nebežal**, len v emulátore. `NAVOD.txt`
+je český návod pre toho, kto ho na stroji púšťa; posiela sa spolu s COM.
+
+Spustenie: skopírovať na disketu Eureky, Shift+F7, `CLKTEST`. Trvá asi pol
+minúty, medzitým nič nestláčať. Výsledok zapíše do `CLK00.TXT` (ďalší beh
+`CLK01.TXT`, nič neprepíše). Keby Eureka povedala, aby sa vypla, stačí ju
+vypnúť a zapnúť: zapnutie rukou naplánuje budík znova. Keby sa zasekla bez
+slova, prerušenia sú zakázané a štyri šípky nezaberú — treba ju vypnúť
+vypínačom stroja.
+
+Do počítadiel času nepíše. Mení masku, príkaz a alarmové registre a potom ich
+vracia cez `schedule_alarm`. Testy `B2` a `B3` povolia na zlomok sekundy
+prerušovací výstup hodín; ROM ho s budíkom povoľuje tiež, ale s udalosťou
+stotín to nikto neskúšal. Na anglickej Advanced sa program odmietne spustiť.
+
+Každý riadok je jeden test: `C` príkaz, `M` maska, `A` alarmové registre
+prečítané späť (stotiny, hodina, minúta, sekunda, mesiac, deň, rok, deň
+v týždni), `ST` logický súčet všetkých prečítaných stavov, `N` počet čítaní
+s bitom budíka a za ním sekunda a stotiny každého z prvých ôsmich,
+šestnástkovo (rovnaký čas sa vypíše len raz). `OLD` a `NEW` sú alarmové
+registre pred testom a po obnovení. Nižšie „my“ je dnešný model, „datasheet“
+kópia prerobená podľa neho; presné sekundy a počty `N` sa medzi behmi líšia,
+a v `ST` pribúda `08` alebo `10`, keď sa počas testu zmení sekunda či minúta.
+Rozhodujú preto len uvedené bity:
+
+- `F0` — bity 1 až 3 pri nulovej maske. My žiaden, datasheet áno.
+- `F1` — bit 0 pri nulovej maske a zhodnom budíku. My nie, datasheet áno.
+- `B1`, `B2`, `B3` — bit 7 stavu. My je nastavený v `B1` a `B2`, v `B3` nie;
+  datasheet len v `B2`.
+- `H1` správna hodina, `H2` zlá, `H3` zlá s bitom 6, `H4` zlá s bitom 7. Budík
+  sa ohlási (`N` nad nulou) u nás pri `H1` a `H4`, podľa datasheetu pri `H1`
+  a `H3`.
+- `M1` stotiny zamaskované, `M2` stotiny `00`, `M3` stotiny `50`. My `M1`
+  `N=00`; datasheet `N` okolo 3, vždy pri stotinách `00`. `M2` a `M3` sú
+  kontroly a vyjdú oboma spôsobmi rovnako.
+
 ## `eutest/` — merania rýchlosti zo skutočnej Eureky
 
 Autor je Jiří Zadražil (balík opráv z 23. 10. 2026, HANDOFF 6.58 až 6.60).

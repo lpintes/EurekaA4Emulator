@@ -5478,6 +5478,79 @@ Zahodiť ich by naopak stratilo akord, ktorý ROM ešte neprevzala, a ticho.
 Strata fokusu preto zostáva taká, ako bola: držané klávesy sa pustia
 (`RecomputeHeldMembrane` s prázdnym stavom) a čo je vo fronte, dobehne.
 
+### 6.63 Hodiny ICM7170: model sa v štyroch bodoch líši od datasheetu
+
+**Otvorené (`ea4-i88`), kód sa nemenil.** Podnet je rozbor od Jiřího Zadražila
+(27. 10. 2026, `podklady/`, mimo gitu). Jeho tvrdenia sú tu overené znova;
+na skutočnej Eurece **nič z toho zmerané nie je**.
+
+**Obvod je doložený.** `SERVICE.3` na vývojárskych disketách: „U17
+(ICM7170)“. Datasheet v repozitári nie je; čítaný bol Intersil FN3019
+Rev. 6.00 z novembra 2003
+(`https://www.renesas.com/en/document/dst/icm7170-datasheet`), teda revízia
+novšia než stroj.
+
+**Čo robí ROM.** Nájdený zapisovač alarmových registrov je jeden, `0DA5B`
+(hľadané boli len `LD BC,nn` s číslom portu; volania BIOS-u pri
+`19CAC`–`19CBD` pustia program len k stavu, maske a príkazu, nie
+k `190h`–`197h`). Do stotín a dňa v týždni píše `80h`, do
+sekúnd `80h`, ak `C43Fh` nie je 1; rok, mesiac, deň, hodinu a minútu píše
+vždy skutočné. Potom `rtc_mask` = `01h` a `rtc_command` = `1Ch`. Vetva pri
+`0DAA8` budík vypína: prečíta `rtc_status`, spraví `AND FEh`, zapíše to do
+`rtc_mask` a do príkazu dá `0Ch`. Alarmové registre nechá, ako boli.
+
+**Rozdiely proti datasheetu:**
+
+1. **Hodinový alarm maskuje bit 6, nie bit 7** (tabuľka 3). `RtcAlarmMatches`
+   berie bit 7 pri všetkých ôsmich. ROM hodinu nikdy nemaskuje, takže sa to
+   dá spozorovať len programom, ktorý si alarm zapíše sám.
+2. **Zamaskované stotiny sa porovnávajú ako `00`** (všeobecné poznámky,
+   bod 6). My ich ignorujeme. ROM ich maskuje vždy. Keď sú zamaskované aj
+   sekundy, z toho istého pravidla vyplýva zhoda raz za sekundu po celú
+   minútu — to je odvodenie, datasheet taký príklad neuvádza. My hlásime
+   jednu hranu za minútu.
+3. **Stavové bity sa nastavujú bez ohľadu na masku** (strana 8 a bod 6
+   poznámok). `UpdateRtcEvents` ich maskuje, a to podľa prílohy H
+   (`IOPORT.H`: „Whenever one of the events in rtc_mask occurs the
+   corresponding bit in rtc_status is set“). Tu si teda výrobca obvodu
+   a Robotron protirečia.
+4. **Bit 7 stavu** datasheet viaže na skutočné prerušenie, teda na bit 4
+   príkazu aj bit masky. Príloha H píše „regardless of the state of the
+   interrupt enable bit“ a náš model ide podľa nej. V prečítaných miestach
+   ROM sa bit 7 netestuje.
+
+**Čo by to znamenalo na stroji, ak platí bod 3:**
+
+- Vypnutý budík, ktorého čas potom príde, by nastavil bit 0. Heartbeat
+  (`1D354`–`1D36C`) by zavolal obsluhu diára; `SYSJUMPS.11` o nej píše, že
+  bez čakajúceho budíka neurobí nič, čiže počuť by nemalo byť nič.
+  **Neoverené:** čo spraví zapnutie rukou s takto nastaveným bitom
+  (`180C2`).
+- `0DAA8` by do masky zapísal aj periodické bity. Pri `rtc_command` = `0Ch`
+  prerušenie povolené nie je, takže by sa to neprejavilo.
+- Program, ktorý pri nulovej maske čaká na sekundový bit, by na stroji
+  dobehol a v emulátore nie.
+
+**Meranie: `tools/clktest/CLKTEST.COM`** pokrýva všetky štyri body naraz.
+Masku si zapisuje sám, do počítadiel `90h`–`97h` nepíše, na konci vráti
+alarmové registre a zavolá `schedule_alarm`. Riadky výsledku a čo v nich
+ktorý model dáva, sú v `tools/README.md`. **Na skutočnej Eurece zatiaľ
+nebežal.**
+
+Overený je len v emulátore (30. 12. 2026). S naším modelom dá jeho hodnoty,
+s dočasnou kópiou zdrojákov prerobenou podľa datasheetu (tu vymenované body
+a okamžitá zhoda po zápise alarmu) sa všetky riadky, kde sa modely majú
+líšiť, zmenili. Budík nastavený na 23:30 bol po behu v alarmových registroch
+aj maske rovnaký ako pred ním.
+
+**Pri tom sa ukázala aj súvisiaca vec.** Každý zápis do `190h`–`197h` u nás
+porovná komparátor a existujúcu zhodu pohltí (`machine.cpp`, vetva
+`kRtcRamBase`), aby ju nevyrobil napoly zapísaný alarm. Priamy zápis alarmu,
+ktorý sa už v tej chvíli zhoduje, preto u nás nič neohlási (riadok `M1`);
+podľa datasheetu by sa zhodoval ďalšiu sekundu. **Netýka sa to preukázateľne
+budíka nastaveného v hodinách Eureky** — čo ROM zapíše pre práve bežiacu
+minútu, zmerané nie je.
+
 ## 7. Nástroje
 
 V `tools/`, čistý Python 3, bez závislostí. ROM sa berie z `$A4ROM`.
