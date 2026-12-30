@@ -3,7 +3,10 @@
 // The Z180 manual check (HANDOFF 6.33) covered timing and the Z180
 // extensions, not the results of the ordinary Z80 instructions.  ZEXDOC
 // compares a CRC of every documented flag and register after each test
-// group against a real Z80, so it catches what the manual cannot.
+// group against a real Z80, so it catches what the manual cannot.  The bare
+// core leaves z180_alu off, so the four instructions the Eureka's Z180 does
+// differently are checked here as a Z80's; `integration_test dc` holds the
+// Z180 ones (HANDOFF 6.64).
 //
 // The program is not in the repository (it is GPL, and it is someone else's
 // work); pass its path.  Only BDOS functions 2 and 9 are served -- that is

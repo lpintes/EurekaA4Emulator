@@ -2519,6 +2519,9 @@ V tejto ROM sa neprejaví nič z toho okrem TRAP pri cudzích programoch.
 6. **CCF a príznak H** (`ea4-aze`). Oba manuály uvádzajú H=0, jadro kopíruje predošlé C
    ako Z80. Bez stroja sa to rozhodnúť nedá; prejaví sa to len pri DAA hneď
    po CCF.
+
+   Už neplatí (30. 12. 2026): skutočná Eureka dáva H=0 ako manuály, stroj
+   tiež. Viď 6.64.
 7. **Vzorkovanie po `LD A,I` a `LD A,R`** (`ea4-1qi`). Podľa poznámky k tabuľke 41 masky
    R1 a Z po nich prerušenie nevzorkujú, jadro áno. ROM má `LD A,R` dvakrát
    (`0BB1E`, `183E7`), `LD A,I` ani raz.
@@ -2536,6 +2539,10 @@ V tejto ROM sa neprejaví nič z toho okrem TRAP pri cudzích programoch.
    jadra (`subb(z, 0, z->a, z->cf)`) vypísal
    `neg ... ERROR **** crc expected:6a3c3bbd found:5330202b` a `FAIL`
    s kódom 1. V `run-tests.bat` nie je, lebo program nie je v repozitári.
+
+   Doplnenie (30. 12. 2026): ZEXDOC porovnáva so Z80, a v štyroch
+   inštrukciách sa Z180 v Eureke od neho líši (6.64). Holé jadro ich preto
+   počíta ako Z80 ďalej; to, čo robí stroj, drží režim `dc`, nie ZEXDOC.
 9. `tools/z180dis.py` nepozná OTIM, OTDM, OTIMR ani OTDMR a vypisuje ich ako
    `db ED,93` (`ea4-6lc`).
 
@@ -5647,6 +5654,65 @@ keď je stroj vypnutý, a Eureka by sa mohla vypnúť pri **prvom zapnutí
 kedykoľvek potom**. My `rtc_status` v `PowerOn` nulujeme, takže toto
 nemodelujeme. **Merať na stroji:** nastaviť budík o dve minúty, zrušiť ho
 prázdnym Enterom a počkať na „budík je vypnut“, vypnúť, (a) zapnúť v tej minúte, (b) zapnúť o päť minút.
+
+### 6.64 CCF, DAA, RLD a RRD sa na Eureke správajú ako na Z180, nie ako na Z80
+
+**Opravené 30. 12. 2026.** Jadro ich počítalo ako Z80. Podnet, meranie aj
+patch sú z balíka Jiřího Zadražila (11. 11. 2026, `podklady/`, mimo gitu).
+Pred opravou bol jeho program `EUCPU2.COM` pustený na **našom neopravenom**
+emulátore a porovnaný s výpisom zo skutočnej Eureky; líšili sa všetky štyri
+inštrukcie. S opravou sa 2 048 výsledkov DAA a 16 surových riadkov CCF
+zhoduje bajt na bajt a počty nezhôd RLD a RRD sú nulové. Zdroje programu
+boli prečítané a COM sa z nich postaví bajt na bajt
+(SHA-256 `ab51e9aa…13b4e63`).
+
+**Čo robí stroj a čím je to doložené:**
+
+- **CCF dáva H=0** (Z80 doň kopíruje predošlé C). Oba procesorové manuály
+  (6.33 bod 6) a meranie. Poznámka Zilogu AN971800100 medzi odlišnosťami
+  od Z80 CCF neuvádza, rozhodlo teda meranie.
+- **RLD a RRD nastavujú S, Z, P podľa bajtu, ktorý zostal v (HL)**, nie
+  podľa A. AN971800100, strana 6-2, a meranie: 768 prípadov na každú
+  inštrukciu v oboch priechodoch. Surové príznaky výpis neukladá, len počet
+  nezhôd s maskou `D7h`.
+- **DAA** má vlastné pravidlo (`daa_z180` v `z80.c`): podtečenie pri
+  odčítaní nastaví C a pri H=1 sa pre `9Ah`–`9Fh` nepridáva korekcia
+  vyššej číslice. AN971800100 potvrdzuje len prípad `DEC 00` → `F9h`
+  (Z80 dá `99h`); zvyšok tabuľky stojí na meraní **jedného stroja**. Tabuľka
+  je úplná — 256 hodnôt A krát osem kombinácií N, H, C. Po sčítaní a
+  odčítaní platných BCD čísel dáva Z180 aj Z80 rovnaké A aj príznaky
+  S, Z, H, P/V, N, C; líšia sa len bity 3 a 5.
+
+**Čo doložené nie je:**
+
+- **Bity 3 a 5.** V žiadnom meranom vstupe neboli v F nastavené, takže pri
+  CCF a DAA sa „nulujú sa“ a „nechávajú sa“ nedá rozlíšiť; model ich
+  nuluje. Pri RLD a RRD sa neprejavili vôbec a zostali, ako boli.
+- **Pôvod výpisu:** Eureka Luboša Krejču. Balík hovorí len „Lubošova“;
+  majiteľ potvrdil (30. 12. 2026), že iný Luboš v komunite teraz nie je.
+  `EUCPU2.COM` je od toho dňa pripravený spolu s `CLKTEST.COM` (6.63) na
+  obe jeho Eureky (`ea4-7er`).
+
+**Ako posúdiť nový výpis:** všetky riadky `DAA8` a `CCF RAW` porovnať
+s prvým výpisom a pri všetkých štyroch inštrukciách čakať `BAD180=0000`.
+`BAD80` pri DAA má byť tiež nula, pri ostatných nie.
+
+**Prejaví sa to?** Vo vstavanom softvéri pravdepodobne nie, ale skúška bola
+tenká: `sweep` každú funkciu len otvoril a stlačil Escape, v BASICu boli
+dva príkazy a v kalkulačke prešiel jediný výraz (`100/7`), ďalšie dva
+odmietla tak, ako boli napísané. DAA, RLD ani RRD sa pri tom nevykonali ani
+raz. CCF beží často, ale jeho H sa prejaví len pri DAA hneď po ňom. Týka sa
+to skôr programov z diskety.
+
+**Kde to je.** Prepínač `z80::z180_alu`: stroj ho zapína v `PowerOn`, holé
+jadro ho má vypnutý, aby ZEXDOC ďalej porovnával so Z80. Drží to režim
+`dc` (`CheckZ180Alu`), na stroji a proti hodnotám z výpisu, nie proti
+pravidlu v jadre; overené mutáciou na piatich miestach. ZEXDOC po zásahu:
+67 skupín OK.
+
+Z balíka sa **neprevzalo**: druhý patch (dokumentácia pod číslom 6.62, ktoré
+je obsadené) a `EUDISK3` — jeho výpis je z nedokončeného behu, ktorý sám
+balík pripisuje napájaniu.
 
 ## 7. Nástroje
 

@@ -1275,6 +1275,109 @@ bool CheckZ180IoAddressHighByte() {
   return ok;
 }
 
+// CCF, DAA, RLD and RRD the way the real Eureka does them, not the way a Z80
+// does (HANDOFF 6.64).  Run on the machine rather than on a bare core, so it
+// also holds that the machine switches z180_alu on.  The CCF rows and the DAA
+// digest are copied from a physical machine's log, not computed by the rule
+// the core implements.  The log has no raw table for the rotates, only that
+// S, Z and P follow the byte left in (HL), as Zilog AN971800100 says.
+bool CheckZ180Alu(EurekaMachine& machine) {
+  constexpr uint16_t kCode = 0x8000, kStack = 0x8100, kResult = 0x8200,
+                     kOperand = 0x8300;
+  struct Result {
+    uint8_t a, f, m;
+  };
+  const bool interrupts = machine.debug_iff1();
+  machine.debug_set_iff1(false);
+  // LD SP/BC, PUSH BC, POP AF puts any A and F there; LD HL; the instruction
+  // under test; PUSH AF, POP BC, LD (kResult),BC takes them out again.
+  const auto run = [&](std::initializer_list<uint8_t> opcode, uint8_t a,
+                       uint8_t f, uint8_t m) {
+    std::vector<uint8_t> code = {0x31, kStack & 0xff, kStack >> 8, 0x01, f, a,
+                                 0xc5, 0xf1, 0x21, kOperand & 0xff,
+                                 kOperand >> 8};
+    code.insert(code.end(), opcode);
+    code.insert(code.end(), {0xf5, 0xc1, 0xed, 0x43, kResult & 0xff,
+                             kResult >> 8});
+    for (std::size_t i = 0; i < code.size(); ++i)
+      machine.debug_poke(static_cast<uint16_t>(kCode + i), code[i]);
+    machine.debug_poke(kOperand, m);
+    machine.debug_set_pc(kCode);
+    // Nine instructions, the one under test among them.
+    for (unsigned i = 0; i < 9; ++i) machine.Step();
+    return Result{machine.debug_peek(kResult + 1), machine.debug_peek(kResult),
+                  machine.debug_peek(kOperand)};
+  };
+  bool ok = true;
+
+  struct Ccf {
+    uint8_t a, f, out;
+  };
+  const Ccf kCcf[] = {
+      {0x00, 0x00, 0x01}, {0x00, 0x01, 0x00}, {0x00, 0x02, 0x01},
+      {0x00, 0x03, 0x00}, {0x00, 0x10, 0x01}, {0x00, 0x11, 0x00},
+      {0x00, 0x12, 0x01}, {0x00, 0x13, 0x00}, {0xff, 0xc4, 0xc5},
+      {0xff, 0xc5, 0xc4}, {0xff, 0xc6, 0xc5}, {0xff, 0xc7, 0xc4},
+      {0xff, 0xd4, 0xc5}, {0xff, 0xd5, 0xc4}, {0xff, 0xd6, 0xc5},
+      {0xff, 0xd7, 0xc4}};
+  for (const Ccf& row : kCcf) {
+    const Result got = run({0x3f}, row.a, row.f, 0);
+    if (got.a != row.a || got.f != row.out) {
+      std::printf("  CCF %02X/%02X: %02X/%02X\n", row.a, row.f, got.a, got.f);
+      ok = false;
+      break;
+    }
+  }
+
+  // FNV-1a over the 2048 A,F pairs in the order the log lists them.
+  uint64_t digest = 0xcbf29ce484222325ull;
+  const auto add = [&digest](uint8_t byte) {
+    digest = (digest ^ byte) * 0x100000001b3ull;
+  };
+  for (unsigned a = 0; a < 0x100; ++a) {
+    for (const uint8_t f : {0x00, 0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x13}) {
+      const Result got = run({0x27}, static_cast<uint8_t>(a), f, 0);
+      add(got.a);
+      add(got.f);
+    }
+  }
+  if (digest != 0x691f6d4264486055ull) {
+    std::printf("  DAA: odtlacok %016llx\n",
+                static_cast<unsigned long long>(digest));
+    ok = false;
+  }
+
+  for (const bool left : {false, true}) {
+    for (const uint8_t a : {0x00, 0x0f, 0x80}) {
+      for (unsigned m = 0; m < 0x100 && ok; ++m) {
+        const uint8_t carry = m & 1;
+        const Result got =
+            run({0xed, static_cast<uint8_t>(left ? 0x6f : 0x67)}, a,
+                static_cast<uint8_t>(0xd6 | carry), static_cast<uint8_t>(m));
+        const uint8_t wantA =
+            static_cast<uint8_t>((a & 0xf0) | (left ? m >> 4 : m & 0x0f));
+        const uint8_t wantM = static_cast<uint8_t>(
+            left ? m << 4 | (a & 0x0f) : m >> 4 | a << 4);
+        unsigned bits = wantM;
+        bits ^= bits >> 4;
+        bits ^= bits >> 2;
+        bits ^= bits >> 1;
+        const uint8_t wantF = static_cast<uint8_t>(
+            (wantM & 0x80) | (wantM == 0 ? 0x40 : 0) | (bits & 1 ? 0 : 0x04) |
+            carry);
+        // Bits 3 and 5 were not measured.
+        if (got.a != wantA || got.m != wantM || (got.f & 0xd7) != wantF) {
+          std::printf("  %s A=%02X M=%02X: %02X/%02X M=%02X\n",
+                      left ? "RLD" : "RRD", a, m, got.a, got.f, got.m);
+          ok = false;
+        }
+      }
+    }
+  }
+  machine.debug_set_iff1(interrupts);
+  return ok;
+}
+
 // MWI, the other half of DCNTL: bits 7-6 put 0 to 3 wait states into every
 // memory cycle, the opcode fetch included (UM005004 Table 4).  The firmware
 // writes 38h once at 00012 and never touches it again, so on this machine MWI
@@ -3831,10 +3934,11 @@ int wmain(int argc, wchar_t** argv) {
     const bool extra = CheckExtraRam(*machine);
     const bool drive = CheckDriveTiming(*machine);
     const bool clock = CheckRtcChip(*machine);
+    const bool alu = CheckZ180Alu(*machine);
     const bool passed = settles && aliases && internal && readback &&
                         highByte && blockFlags && multiply && waits &&
                         refresh && sampling && mirror && line && extra &&
-                        drive && clock;
+                        drive && clock && alu;
     std::cout << (passed ? "PASS" : "FAIL") << " mode=DC"
               << " ticho=" << (settles ? "ok" : "chyba")
               << " porty=" << (aliases ? "ok" : "chyba")
@@ -3850,7 +3954,8 @@ int wmain(int argc, wchar_t** argv) {
               << " linka=" << (line ? "ok" : "chyba")
               << " banka4=" << (extra ? "ok" : "chyba")
               << " mechanika=" << (drive ? "ok" : "chyba")
-              << " hodiny=" << (clock ? "ok" : "chyba") << "\n";
+              << " hodiny=" << (clock ? "ok" : "chyba")
+              << " alu=" << (alu ? "ok" : "chyba") << "\n";
     return passed ? 0 : 1;
   }
 

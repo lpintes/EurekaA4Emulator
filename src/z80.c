@@ -835,7 +835,39 @@ static void outd(z80* const z) {
   z->mem_ptr = get_bc(z) - 2;
 }
 
+// DAA as measured on one physical Eureka: all 256 values of A with all eight
+// N/H/C combinations, twice over (HANDOFF 6.64).  A subtraction that
+// underflows sets C, and A=9A..9F with H=1 asks for no high-digit correction.
+// The rule is fitted to that table; only DAA after DEC 00h is also in Zilog's
+// own note on the differences from the Z80 (AN971800100).
+static void daa_z180(z80* const z) {
+  const uint8_t a = z->a;
+  const bool n = z->nf;
+  const bool h = z->hf;
+  bool carry = z->cf || (!n && (a > 0x9F || (!h && a > 0x99)));
+  const unsigned correction =
+      (h || (!n && (a & 0x0F) > 9) ? 0x06 : 0) + (carry ? 0x60 : 0);
+  const int adjusted = n ? (int)a - (int)correction
+                         : (int)a + (int)correction;
+  if (n && adjusted < 0) carry = true;
+
+  z->a = (uint8_t)adjusted;
+  z->cf = carry;
+  z->hf = ((a ^ z->a) & 0x10) != 0;
+  z->sf = z->a >> 7;
+  z->zf = z->a == 0;
+  z->pf = parity(z->a);
+  // N is preserved.  Bits 3 and 5 came out clear, but no measured input had
+  // them set either, so "cleared" and "left alone" were not told apart.
+  z->xf = 0;
+  z->yf = 0;
+}
+
 static void daa(z80* const z) {
+  if (z->z180_alu) {
+    daa_z180(z);
+    return;
+  }
   // "When this instruction is executed, the A register is BCD corrected
   // using the  contents of the flags. The exact process is the following:
   // if the least significant four bits of A contain a non-BCD digit
@@ -993,6 +1025,7 @@ void z80_init(z80* const z) {
   z->int_pending = 0;
   z->nmi_pending = 0;
   z->int_data = 0;
+  z->z180_alu = 0;
   z->z180_traps = 0;
   z->trap = 0;
   z->mem_wait = 0;
@@ -1302,11 +1335,14 @@ void exec_opcode(z80* const z, uint8_t opcode) {
     break; // scf
 
   case 0x3F:
-    z->hf = z->cf;
+    // The Eureka's Z180 clears H where a Z80 copies the previous carry: both
+    // processor manuals and the measurement say so (HANDOFF 6.64).  Bits 3/5
+    // came out clear, from inputs that never had them set in F.
+    z->hf = z->z180_alu ? 0 : z->cf;
     z->cf = !z->cf;
     z->nf = 0;
-    z->xf = GET_BIT(3, z->a);
-    z->yf = GET_BIT(5, z->a);
+    z->xf = z->z180_alu ? 0 : GET_BIT(3, z->a);
+    z->yf = z->z180_alu ? 0 : GET_BIT(5, z->a);
     break; // ccf
 
   case 0x07: {
@@ -2042,32 +2078,40 @@ void exec_opcode_ed(z80* const z, uint8_t opcode) {
   case 0x67: {
     uint8_t a = z->a;
     uint8_t val = rb(z, get_hl(z));
+    const uint8_t memory_result = (val >> 4) | (a << 4);
     z->a = (a & 0xF0) | (val & 0xF);
-    wb(z, get_hl(z), (val >> 4) | (a << 4));
+    wb(z, get_hl(z), memory_result);
 
+    // Eureka Z180: S/Z/P describe the byte written to (HL), not A.
+    const uint8_t flag_result = z->z180_alu ? memory_result : z->a;
     z->nf = 0;
     z->hf = 0;
+    // Bits 3/5 were not measured for RLD/RRD; retain existing behaviour.
     z->xf = GET_BIT(3, z->a);
     z->yf = GET_BIT(5, z->a);
-    z->zf = z->a == 0;
-    z->sf = z->a >> 7;
-    z->pf = parity(z->a);
+    z->zf = flag_result == 0;
+    z->sf = flag_result >> 7;
+    z->pf = parity(flag_result);
     z->mem_ptr = get_hl(z) + 1;
   } break; // rrd
 
   case 0x6F: {
     uint8_t a = z->a;
     uint8_t val = rb(z, get_hl(z));
+    const uint8_t memory_result = (val << 4) | (a & 0xF);
     z->a = (a & 0xF0) | (val >> 4);
-    wb(z, get_hl(z), (val << 4) | (a & 0xF));
+    wb(z, get_hl(z), memory_result);
 
+    // Eureka Z180: S/Z/P describe the byte written to (HL), not A.
+    const uint8_t flag_result = z->z180_alu ? memory_result : z->a;
     z->nf = 0;
     z->hf = 0;
+    // Bits 3/5 were not measured for RLD/RRD; retain existing behaviour.
     z->xf = GET_BIT(3, z->a);
     z->yf = GET_BIT(5, z->a);
-    z->zf = z->a == 0;
-    z->sf = z->a >> 7;
-    z->pf = parity(z->a);
+    z->zf = flag_result == 0;
+    z->sf = flag_result >> 7;
+    z->pf = parity(flag_result);
     z->mem_ptr = get_hl(z) + 1;
   } break; // rld
 

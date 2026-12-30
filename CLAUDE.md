@@ -386,6 +386,13 @@ priamy zápis zhodného alarmu ohlásený práve raz a napoly zapísaný neohlá
 Meranie tu **rozhoduje proti prílohe H manuálu**, takže to podľa nej
 neopravuj. Overené mutáciou.
 
+Režim `dc` drží aj **CCF, DAA, RLD a RRD podľa Z180** (HANDOFF 6.64), a je
+jediné, čo to drží — ZEXDOC beží na holom jadre, ktoré ich počíta ako Z80.
+Porovnáva so skutočnou Eurekou: šestnásť riadkov CCF a odtlačok všetkých
+2048 výsledkov DAA z jej výpisu, pri rotáciách S, Z, P bajtu v pamäti.
+Overené mutáciou: každá zo štyroch inštrukcií vrátená na Z80 aj stroj bez
+`z180_alu` režim zhodia.
+
 Režim `com` drží aj **prepnutie vernej mechaniky za behu**
 (`RequestBiosDiskBypass`, HANDOFF 6.54, krok 4c) — tak, ako ho robí okno.
 Pri otázke `READ.COM` sa musí prepnúť hneď; pri druhom spustení, požiadané
