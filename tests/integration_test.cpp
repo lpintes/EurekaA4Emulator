@@ -2890,7 +2890,10 @@ bool CheckRtcChip(EurekaMachine& machine) {
   settle();
   status();
   machine.debug_out(hw::kRtcRamBase + hw::kRtcHour, hour);
-  run(EurekaMachine::kCpuHz / 1000);
+  // Just under the 5 ms between two polls: a model that does not put the
+  // comparison off after a write polls somewhere in here and rings.  With
+  // 1 ms it usually did not, and the check passed without the rule.
+  run(EurekaMachine::kCpuHz / 205);
   machine.debug_out(hw::kRtcRamBase + hw::kRtcMinute, 31);
   settle();
   if (status() & hw::kRtcEventAlarm) fail("napoly zapisany budik zazvonil");

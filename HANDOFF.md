@@ -5609,6 +5609,10 @@ v každom riadku to isté ako skutočná Eureka. Drží to `integration_test dc`
 (`hodiny=`, `CheckRtcChip`) a `budik` (zobudenie chce povolené prerušenie);
 sedem mutácií, každé pravidlo zvlášť, ich zhodí.
 
+**Doplnené pri zlúčení PR 17 (31. 12. 2026):** pre odklad o 5 ms to neplatilo.
+Test čakal po napoly zapísanom alarme len 1 ms, takže model bez odkladu ním
+prešiel. Čaká teraz tesne pod 5 ms a tá mutácia ho zhodí.
+
 **Čo robí firmvér** (starý a nový model vedľa seba, sondou): budík na bežiacu
 minútu sa nespustí v slučke — ROM ho naplánuje na ďalší deň; po zazvonení sa
 v tej istej minúte neopakuje a po vypnutí v nej stroj nezobudí; budík
@@ -5617,19 +5621,32 @@ a odbíjanie na tú istú minútu zaznejú raz, rečou aj zvukom rovnako.
 **Jeden rozdiel, v stroji nezmeraný (`ea4-60n`).** Majiteľ sa 31. 12. 2026
 rozhodol nechať nové správanie, lebo je bližšie k zmeranému obvodu; výnimka
 pre zapnutie sa nepridáva, kým to nerozhodne meranie. Budík sa v menu nastaví
-a zruší (`Shift+F3`, medzerník). Alarmové registre si čas **nechajú** a maska
-má bit 0 vypnutý. Kým stroj beží aj keď čas príde vypnutému, je ticho na
+a zruší (`Shift+F3` a prázdny Enter, stroj povie „budík je vypnut“; pôvodne tu
+stál medzerník, ten z klávesnice PC budík nezruší, zmerané sondou). Alarmové
+registre si čas **nechajú** a maska má bit 0 vypnutý. Kým stroj beží aj keď čas príde vypnutému, je ticho na
 oboch modeloch. Ale **zapnutie v minúte zrušeného budíka**: starý model
 zostal zapnutý, nový sa **hneď sám vypne** (`C45Ah` = `FFh`), aj pri druhom
 pokuse; po uplynutí minúty sa už zapne. Po `PowerOn` totiž prvá kontrola
 nájde zhodu, bit 0 sa nastaví aj bez masky a `180C2` zavolá
 `.service_alarm1`, ktorý po obslúžení stroj uspí.
 
+**To isté platí pre štart emulátora s obnovenou pamäťou** (zmerané pri zlúčení
+PR 17 na starom aj novom modeli). Snímka nesie alarmové registre, ale nie
+`rtc_mask` ani `rtc_command`, tie sú po štarte procesu nulové. Starý model
+preto bit 0 pri štarte nenastavil nikdy, nový ho nastaví, keď sa čas zhoduje:
+
+- Štart v minúte **nastaveného** budíka: starý model ho mlčky preskočil na
+  ďalší deň, nový ho odzvoní, a keď nikto neodpovie, stroj sa vypne. Je to
+  správanie zapnutia v tej minúte bez ukončenia emulátora, kde to tak robil
+  aj starý model.
+- Štart v minúte **zrušeného** budíka: stroj sa hneď vypne a nič nepovie.
+  O päť minút už naštartuje normálne.
+
 Skutočný obvod má napájanie stále, takže bit pravdepodobne nastaví už vtedy,
 keď je stroj vypnutý, a Eureka by sa mohla vypnúť pri **prvom zapnutí
 kedykoľvek potom**. My `rtc_status` v `PowerOn` nulujeme, takže toto
-nemodelujeme. **Merať na stroji:** nastaviť budík o dve minúty, zrušiť ho,
-vypnúť, (a) zapnúť v tej minúte, (b) zapnúť o päť minút.
+nemodelujeme. **Merať na stroji:** nastaviť budík o dve minúty, zrušiť ho
+prázdnym Enterom a počkať na „budík je vypnut“, vypnúť, (a) zapnúť v tej minúte, (b) zapnúť o päť minút.
 
 ## 7. Nástroje
 
