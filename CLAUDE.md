@@ -379,6 +379,13 @@ za otáčku a sektor 5 čítaný od indexu skončí, keď prejde pod hlavičkou.
 príkazy okamžité ako predtým. Overené mutáciou: každá zo štyroch vecí zhodí
 svoj riadok.
 
+Ten istý režim drží **obvod hodín tak, ako sa správa na skutočnej Eurece**
+(`CheckRtcChip`, HANDOFF 6.63), tiež cez porty: stavové bity bez ohľadu na
+masku, bit 7 len s maskou a povolením prerušenia, hodinu maskovanú bitom 6,
+priamy zápis zhodného alarmu ohlásený práve raz a napoly zapísaný neohlásený.
+Meranie tu **rozhoduje proti prílohe H manuálu**, takže to podľa nej
+neopravuj. Overené mutáciou.
+
 Režim `com` drží aj **prepnutie vernej mechaniky za behu**
 (`RequestBiosDiskBypass`, HANDOFF 6.54, krok 4c) — tak, ako ho robí okno.
 Pri otázke `READ.COM` sa musí prepnúť hneď; pri druhom spustení, požiadané

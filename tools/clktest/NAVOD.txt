@@ -12,7 +12,8 @@ vyzkouší a výsledky zapíše do souboru na disketu.
 Než začneš
 ----------
 
-- Program zatím běžel jen v emulátoru, na skutečné Eurece ještě nikdy.
+- Na skutečné Eurece už běžel (30. 12. 2026), dvakrát po sobě, a budík po
+  něm zůstal nastavený správně.
 - Čas ani datum nemění. Na chvíli přepíše nastavení budíku a na konci ho
   obnoví z diáře.
 - V nejhorším případě by se mohlo ztratit nastavení budíku nebo odbíjení.

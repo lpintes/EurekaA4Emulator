@@ -54,9 +54,8 @@ emulátor nemodeluje; overené sú mutáciou.
 `CLKTEST.COM` (zdroják `clktest.s`, zostaví `build.sh` ako pri `dumprom`)
 zisťuje to, v čom sa datasheet ICM7170 a model emulátora líšia (HANDOFF
 6.63). Na skutočnej Eurece bežal 30. 12. 2026; výsledky a čo z nich platí sú
-v HANDOFF 6.63. „My“ a „datasheet“ nižšie sú očakávania spred merania.
-`NAVOD.txt`
-je český návod pre toho, kto ho na stroji púšťa; posiela sa spolu s COM.
+v HANDOFF 6.63. Model je odvtedy upravený a dáva to, čo skutočný stroj.
+`NAVOD.txt` je český návod pre toho, kto ho na stroji púšťa; posiela sa spolu s COM.
 
 Spustenie: skopírovať na disketu Eureky, Shift+F7, `CLKTEST`. Trvá asi pol
 minúty, medzitým nič nestláčať. Výsledok zapíše do `CLK00.TXT` (ďalší beh
@@ -67,16 +66,17 @@ vypínačom stroja.
 
 Do počítadiel času nepíše. Mení masku, príkaz a alarmové registre a potom ich
 vracia cez `schedule_alarm`. Testy `B2` a `B3` povolia na zlomok sekundy
-prerušovací výstup hodín; ROM ho s budíkom povoľuje tiež, ale s udalosťou
-stotín to nikto neskúšal. Na anglickej Advanced sa program odmietne spustiť.
+prerušovací výstup hodín; ROM ho s budíkom povoľuje tiež, s udalosťou stotín
+sa to na skutočnom stroji prvý raz skúsilo týmto programom. Na anglickej Advanced sa program odmietne spustiť.
 
 Každý riadok je jeden test: `C` príkaz, `M` maska, `A` alarmové registre
 prečítané späť (stotiny, hodina, minúta, sekunda, mesiac, deň, rok, deň
 v týždni), `ST` logický súčet všetkých prečítaných stavov, `N` počet čítaní
 s bitom budíka a za ním sekunda a stotiny každého z prvých ôsmich,
 šestnástkovo (rovnaký čas sa vypíše len raz). `OLD` a `NEW` sú alarmové
-registre pred testom a po obnovení. Nižšie „my“ je dnešný model, „datasheet“
-kópia prerobená podľa neho; presné sekundy a počty `N` sa medzi behmi líšia,
+registre pred testom a po obnovení. Nižšie sú očakávania spred merania:
+„my“ je model pred úpravou, „datasheet“ kópia prerobená podľa neho. Skutočný
+stroj vyšiel podľa „datasheet“ okrem `M1` (`N` je 1). Presné sekundy a počty `N` sa medzi behmi líšia,
 a v `ST` pribúda `08` alebo `10`, keď sa počas testu zmení sekunda či minúta.
 Rozhodujú preto len uvedené bity:
 

@@ -39,6 +39,7 @@
 # 6.55). Ten istý dôvod: nulové bajty v nich sú dnes, nie zárukou.
 tools/dumprom/DUMPROM.COM binary
 tools/dumprom/DUMPROM.IMG binary
+tools/clktest/CLKTEST.COM binary
 
 # Výpisy EUTEST10/13 zo skutočnej Eureky (HANDOFF 6.60). Sú to súbory CP/M:
 # CRLF a dĺžka v násobkoch 128-bajtových záznamov, čo `compare_measurements.py`

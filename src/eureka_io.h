@@ -350,11 +350,12 @@ constexpr unsigned kRtcYear = 6;
 constexpr unsigned kRtcDow = 7;
 constexpr unsigned kRtcRegisters = 8;
 
-// Appendix H: bits 0-6 of rtc_status mirror the events named in rtc_mask, and
-// bit 7 says an interrupt happened whatever the enable bit in rtc_command
-// says.  Which event is which bit comes from the clock data sheet; the ROM
-// confirms bit 0, the only one it enables, by polling it from the heartbeat
-// (CF61).
+// Which event is which bit of rtc_status comes from the clock data sheet; the
+// ROM confirms bit 0, the only one it enables, by polling it from the
+// heartbeat (CF61).  Appendix H says bits 0-6 mirror only the events named in
+// rtc_mask and that bit 7 ignores the enable bit in rtc_command.  A real
+// Eureka does neither: the flags are set whatever the mask says, and bit 7
+// needs both (measured, HANDOFF 6.63).
 constexpr uint8_t kRtcEventAlarm = 0x01;
 constexpr uint8_t kRtcEventHundredth = 0x02;
 constexpr uint8_t kRtcEventTenth = 0x04;
@@ -364,10 +365,18 @@ constexpr uint8_t kRtcEventHour = 0x20;
 constexpr uint8_t kRtcEventDay = 0x40;
 constexpr uint8_t kRtcEventMask = 0x7f;
 constexpr uint8_t kRtcInterrupted = 0x80;
+// Bit 4 of rtc_command lets an alarm or event assert the interrupt line
+// (IOPORT.H, the text on rtc_command; the manual gives it no name).  The ROM
+// arms an alarm with 1Ch and disarms it with 0Ch.
+constexpr uint8_t kRtcCommandInterrupt = 0x10;
 // An alarm register with bit 7 set is a don't care: the writer at 0DA5B puts
 // 80h into every field the alarm does not name.  The counters never exceed 99,
-// so the bit cannot collide with a real value.
+// so the bit cannot collide with a real value.  The hour is the exception: it
+// is masked by bit 6, and its bit 7 is not stored at all (data sheet table 3;
+// measured, HANDOFF 6.63).
 constexpr uint8_t kRtcAlarmIgnore = 0x80;
+constexpr uint8_t kRtcHourAlarmIgnore = 0x40;
+constexpr uint8_t kRtcHourRamMask = 0x7f;
 
 // ---------------------------------------------------------------------------
 // Floppy disk controller (IOPORT.LIB).  A WD177x behind four ports.

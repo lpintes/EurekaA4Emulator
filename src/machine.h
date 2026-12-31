@@ -119,8 +119,9 @@ class EurekaMachine {
   // hardware the RTC's line does not reach the CPU at all, it reaches pwr_stb,
   // which is why .go_to_sleep programs the RTC before it cuts the supply and
   // a switched-off machine can still be found by an alarm (HARDWARE.1.txt,
-  // GLOSSARY.TXT, SYSJUMPS.11).  A no-op while the machine is on or while the
-  // firmware never armed rtc_mask bit 0; otherwise the same edge test
+  // GLOSSARY.TXT, SYSJUMPS.11).  A no-op while the machine is on, or while
+  // rtc_mask bit 0 or the interrupt enable in rtc_command is off (HANDOFF
+  // 6.63); otherwise the same edge test
   // UpdateRtcEvents uses, so a comparator that stays true for a whole minute
   // wakes the machine once, not every poll.  Returns true on the tick it
   // switched the machine on, so the caller can keep whatever it announces
@@ -552,7 +553,7 @@ class EurekaMachine {
   // Snapshot of the clock taken when the firmware reads rtc_100th; see ReadRtc.
   mutable std::array<uint8_t, 8> rtcRegisters_{};
   mutable bool rtcLatched_ = false;
-  uint8_t rtcMask_ = 0;      // 290h written: which events reach rtc_status
+  uint8_t rtcMask_ = 0;      // 290h written: which events raise the interrupt
   uint8_t rtcCommand_ = 0;   // 291h: crystal, 12/24h, run, interrupt pin
   uint8_t rtcStatus_ = 0;    // 290h read: events since the last read
   bool rtcAlarmMatched_ = false;

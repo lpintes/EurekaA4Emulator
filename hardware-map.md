@@ -542,11 +542,15 @@ binárnym `CP 64h / SUB 64h` na 0DF8A a rovnaký vzor na 0DA5B, plus
 
 ### Budík a prerušovacia linka
 
-`rtc_mask` (zápis na 290h) vyberá, ktoré udalosti sa hlásia: bit 0 je
+`rtc_mask` (zápis na 290h) vyberá, ktoré udalosti vyvolajú prerušenie: bit 0 je
 zhoda času s registrami `rtc_ram_*`, bity 1 až 6 periodicky stotina,
 desatina, sekunda, minúta, hodina, deň. `rtc_status` (čítanie z 290h)
-hlási, ktorá nastala, bit 7 je „nastala aspoň jedna", a **čítanie
-register nuluje**.
+hlási, ktorá nastala, a **čítanie register nuluje**. Na skutočnej Eurece
+(zmerané, HANDOFF 6.63) sa bity 0 až 6 nastavujú **bez ohľadu na masku**
+a bit 7 znamená, že obvod vyvolal prerušenie: chce bit v maske aj bit 4
+v `rtc_command`. Príloha H manuálu to má opačne.
+
+Register hodiny (191h) sa maskuje **bitom 6** a bit 7 neukladá (zmerané).
 
 Do alarmových registrov (190h–197h) sa do polí, ktoré sa porovnávať
 nemajú, zapisuje **80h**. Robí to `0DA5B` a je to jednoznačné: registre
