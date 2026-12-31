@@ -5692,7 +5692,8 @@ boli prečítané a COM sa z nich postaví bajt na bajt
   majiteľ potvrdil (30. 12. 2026), že iný Luboš v komunite teraz nie je.
 
 **Potvrdené druhým meraním** (`ea4-7er` zavretý). Luboš pustil náš balík
-s `EUCPU2.COM` dvakrát (30. 12. 2026, `podklady/ecpu00.txt` a `ecpu01.txt`).
+s `EUCPU2.COM` dvakrát (30. 12. 2026). Program, zdroje a prvý výpis sú
+v `tools/eucpu2/`.
 Ten istý program v opravenom emulátore s diskom cez ovládač z ROM
 (`EA4_BEZ_SKRATKY`) a s hodinami dočasnej kópie odvodenými od cyklov dal **všetkých
 592 riadkov zhodných**, okrem čítaní hodín a časov. `DCNTL` pri štarte je na
