@@ -2332,9 +2332,9 @@ nevznikla.
 
 #### Čo sa zmenilo
 
-- `EurekaMachine::WakeOnAlarm()` — keď je stroj vypnutý a `rtc_mask` má
-  bit 0, porovná hodiny s alarmovými registrami tou istou hranou ako
-  `UpdateRtcEvents()`. Pri zhode zavolá `PowerOn()` a potom nastaví
+- `EurekaMachine::WakeOnAlarm()` — keď je stroj vypnutý, `rtc_mask` má
+  bit 0 (a od 31. 12. 2026 `rtc_command` bit 4, 6.63), porovná hodiny
+  s alarmovými registrami tou istou hranou ako `UpdateRtcEvents()`. Pri zhode zavolá `PowerOn()` a potom nastaví
   `rtc_status` na `81h`, lebo `PowerOn()` ho nuluje.
 - Vlákno ho volá v hlavnej slučke raz za prechod, sonda pri každom tokene
   a hlási ho pri `cas:`.
@@ -5477,6 +5477,159 @@ matica za ním, spolu najviac asi 110 ms.
 Zahodiť ich by naopak stratilo akord, ktorý ROM ešte neprevzala, a ticho.
 Strata fokusu preto zostáva taká, ako bola: držané klávesy sa pustia
 (`RecomputeHeldMembrane` s prázdnym stavom) a čo je vo fronte, dobehne.
+
+### 6.63 Hodiny ICM7170: model upravený podľa merania na skutočnej Eurece
+
+**Zmerané na skutočnej Eurece a model upravený 31. 12. 2026** (`ea4-i88`
+zavretý). Rozdiely nižšie popisujú stav spred úpravy.
+Podnet je rozbor od Jiřího Zadražila (27. 10. 2026, `podklady/`, mimo gitu).
+Jeho tvrdenia sú tu overené znova; meranie z 30. 12. 2026 je na konci sekcie
+a **rozhoduje pred datasheetom aj manuálom**.
+
+**Obvod je doložený.** `SERVICE.3` na vývojárskych disketách: „U17
+(ICM7170)“. Datasheet v repozitári nie je; čítaný bol Intersil FN3019
+Rev. 6.00 z novembra 2003
+(`https://www.renesas.com/en/document/dst/icm7170-datasheet`), teda revízia
+novšia než stroj.
+
+**Čo robí ROM.** Nájdený zapisovač alarmových registrov je jeden, `0DA5B`
+(hľadané boli len `LD BC,nn` s číslom portu; volania BIOS-u pri
+`19CAC`–`19CBD` pustia program len k stavu, maske a príkazu, nie
+k `190h`–`197h`). Do stotín a dňa v týždni píše `80h`, do
+sekúnd `80h`, ak `C43Fh` nie je 1; rok, mesiac, deň, hodinu a minútu píše
+vždy skutočné. Potom `rtc_mask` = `01h` a `rtc_command` = `1Ch`. Vetva pri
+`0DAA8` budík vypína: prečíta `rtc_status`, spraví `AND FEh`, zapíše to do
+`rtc_mask` a do príkazu dá `0Ch`. Alarmové registre nechá, ako boli.
+
+**Rozdiely proti datasheetu:**
+
+1. **Hodinový alarm maskuje bit 6, nie bit 7** (tabuľka 3). `RtcAlarmMatches`
+   berie bit 7 pri všetkých ôsmich. ROM hodinu nikdy nemaskuje, takže sa to
+   dá spozorovať len programom, ktorý si alarm zapíše sám.
+2. **Zamaskované stotiny sa porovnávajú ako `00`** (všeobecné poznámky,
+   bod 6). My ich ignorujeme. ROM ich maskuje vždy. Keď sú zamaskované aj
+   sekundy, z toho istého pravidla vyplýva zhoda raz za sekundu po celú
+   minútu — to je odvodenie, datasheet taký príklad neuvádza. My hlásime
+   jednu hranu za minútu.
+3. **Stavové bity sa nastavujú bez ohľadu na masku** (strana 8 a bod 6
+   poznámok). `UpdateRtcEvents` ich maskuje, a to podľa prílohy H
+   (`IOPORT.H`: „Whenever one of the events in rtc_mask occurs the
+   corresponding bit in rtc_status is set“). Tu si teda výrobca obvodu
+   a Robotron protirečia.
+4. **Bit 7 stavu** datasheet viaže na skutočné prerušenie, teda na bit 4
+   príkazu aj bit masky. Príloha H píše „regardless of the state of the
+   interrupt enable bit“ a náš model ide podľa nej. V prečítaných miestach
+   ROM sa bit 7 netestuje.
+
+**Čo znamená bod 3 na stroji.** Meranie potvrdilo, ako sa správa obvod; čo
+s tým robí firmvér, je odvodené z ROM a manuálu, nezmerané:
+
+- Vypnutý budík, ktorého čas potom príde, nastaví bit 0. Heartbeat
+  (`1D354`–`1D36C`) by mal zavolať obsluhu diára; `SYSJUMPS.11` o nej píše, že
+  bez čakajúceho budíka neurobí nič. **Na stroji neoverené:** čo spraví
+  zapnutie rukou s takto nastaveným bitom (`180C2`, `ea4-60n`, viď „Úprava
+  modelu“ nižšie).
+- `0DAA8` do masky zapíše aj periodické bity. Pri `rtc_command` = `0Ch`
+  prerušenie povolené nie je, takže by sa to nemalo prejaviť.
+- Program, ktorý pri nulovej maske čaká na sekundový bit, na stroji dobehne;
+  v starom modeli nedobehol.
+
+**Meranie: `tools/clktest/CLKTEST.COM`** pokrýva všetky štyri body naraz.
+Masku si zapisuje sám, do počítadiel `90h`–`97h` nepíše, na konci vráti
+alarmové registre a zavolá `schedule_alarm`. Riadky výsledku a čo v nich
+ktorý model dáva, sú v `tools/README.md`.
+
+Najprv bol overený v emulátore (30. 12. 2026). So starým modelom dal jeho hodnoty,
+s dočasnou kópiou zdrojákov prerobenou podľa datasheetu (tu vymenované body
+a okamžitá zhoda po zápise alarmu) sa všetky riadky, kde sa modely majú
+líšiť, zmenili. Budík nastavený na 23:30 bol po behu v alarmových registroch
+aj maske rovnaký ako pred ním.
+
+**Pri tom sa ukázala aj súvisiaca vec.** V starom modeli každý zápis do
+`190h`–`197h` porovnal komparátor a existujúcu zhodu pohltil (`machine.cpp`,
+vetva `kRtcRamBase`), aby ju nevyrobil napoly zapísaný alarm. Priamy zápis
+alarmu, ktorý sa už v tej chvíli zhodoval, preto nič neohlásil (riadok `M1`).
+Meranie ukázalo, že skutočný obvod ho ohlási.
+
+#### Meranie na skutočnej Eurece (30. 12. 2026)
+
+Luboš Krejča pustil `CLKTEST` dvakrát (`podklady/clk00.txt`, `clk01.txt`).
+Oba behy dávajú to isté okrem časov. Prvý:
+
+```
+OLD=800D00800C1E1A80 NOW=200C130E0C1E1A02
+F0 C=0C M=00 A=8011808080808080 ST=0E N=00
+F1 C=0C M=00 A=000C808080808080 ST=0F N=02 1000 1100
+B1 C=0C M=02 A=8011808080808080 ST=06 N=00
+B2 C=1C M=02 A=8011808080808080 ST=8E N=00
+B3 C=1C M=00 A=8011808080808080 ST=06 N=00
+H1 C=0C M=01 A=000C808080808080 ST=0F N=02 1300 1400
+H2 C=0C M=01 A=0011808080808080 ST=0E N=00
+H3 C=0C M=01 A=0051808080808080 ST=0F N=01 1700
+H4 C=0C M=01 A=0011808080808080 ST=0E N=00
+M1 C=0C M=01 A=800C808080808080 ST=0F N=01 194F
+M2 C=0C M=01 A=000C808080808080 ST=0F N=03 1E00 1F00 2000
+M3 C=0C M=01 A=500C808080808080 ST=0F N=03 2050 2150 2250
+NEW=800D00800C1E1A80
+```
+
+Čo z toho platí o obvode:
+
+- **Bod 1 potvrdený.** `H3` (bit 6) budík ohlási, `H4` (bit 7) nie. Bit 7 sa
+  do registra hodiny navyše **vôbec neuloží**: zapísané `91h` sa číta ako
+  `11h` (v starom modeli `92h`, hodina behu bola o jednu iná). „U nás“ v tomto
+  zozname znamená model spred úpravy.
+- **Bod 2 vyvrátený.** `M1` ohlási budík raz a nie každú sekundu pri
+  stotinách `00`, takže zamaskované stotiny sa ignorujú, ako u nás.
+- **Priamy zápis už zhodného budíka sa ohlási raz, hneď** (`M1` `N=01` pri
+  prvom čítaní; u nás `N=00`). Pohltenie zhody pri zápise je teda nesprávne
+  aspoň pre takýto zápis.
+- **Bod 3 potvrdený.** `F0` a `F1` nastavujú stavové bity pri nulovej maske.
+  Príloha H (`IOPORT.H`) tu pre skutočný obvod neplatí.
+- **Bod 4 potvrdený podľa datasheetu.** Bit 7 je nastavený len v `B2`; v `B1`
+  s nepovoleným prerušením nie. Ani toto nesedí s prílohou H.
+
+Budík bol po oboch behoch v registroch obnovený (`NEW` = `OLD`). Meraný je
+**jeden stroj** (nevieme, ktorá z jeho dvoch Eureiek). Luboš navyše potvrdil
+(cez majiteľa, 31. 12. 2026), že budík nastavený pred testom zostal po ňom
+nastavený správne.
+
+#### Úprava modelu (31. 12. 2026)
+
+- Register hodiny bit 7 neukladá a maskuje sa bitom 6.
+- Stavové bity sa nastavujú bez ohľadu na masku; bit 7 len s maskou **aj**
+  s bitom 4 príkazu. `WakeOnAlarm` je ten istý vývod, takže chce obe tiež.
+- Zápis do alarmového registra už zhodu nepohltí. Len ju zabudne, keď obsah
+  prestane sedieť, a porovnanie odloží o 5 ms, aby napoly zapísaný alarm
+  (`0DA5B` píše osem registrov po jednom) nezazvonil. **Čo s ním robí
+  skutočný obvod, zmerané nie je.**
+
+S hodinami dočasnej kópie odvodenými od cyklov dá `CLKTEST` na novom modeli
+v každom riadku to isté ako skutočná Eureka. Drží to `integration_test dc`
+(`hodiny=`, `CheckRtcChip`) a `budik` (zobudenie chce povolené prerušenie);
+sedem mutácií, každé pravidlo zvlášť, ich zhodí.
+
+**Čo robí firmvér** (starý a nový model vedľa seba, sondou): budík na bežiacu
+minútu sa nespustí v slučke — ROM ho naplánuje na ďalší deň; po zazvonení sa
+v tej istej minúte neopakuje a po vypnutí v nej stroj nezobudí; budík
+a odbíjanie na tú istú minútu zaznejú raz, rečou aj zvukom rovnako.
+
+**Jeden rozdiel, v stroji nezmeraný (`ea4-60n`).** Majiteľ sa 31. 12. 2026
+rozhodol nechať nové správanie, lebo je bližšie k zmeranému obvodu; výnimka
+pre zapnutie sa nepridáva, kým to nerozhodne meranie. Budík sa v menu nastaví
+a zruší (`Shift+F3`, medzerník). Alarmové registre si čas **nechajú** a maska
+má bit 0 vypnutý. Kým stroj beží aj keď čas príde vypnutému, je ticho na
+oboch modeloch. Ale **zapnutie v minúte zrušeného budíka**: starý model
+zostal zapnutý, nový sa **hneď sám vypne** (`C45Ah` = `FFh`), aj pri druhom
+pokuse; po uplynutí minúty sa už zapne. Po `PowerOn` totiž prvá kontrola
+nájde zhodu, bit 0 sa nastaví aj bez masky a `180C2` zavolá
+`.service_alarm1`, ktorý po obslúžení stroj uspí.
+
+Skutočný obvod má napájanie stále, takže bit pravdepodobne nastaví už vtedy,
+keď je stroj vypnutý, a Eureka by sa mohla vypnúť pri **prvom zapnutí
+kedykoľvek potom**. My `rtc_status` v `PowerOn` nulujeme, takže toto
+nemodelujeme. **Merať na stroji:** nastaviť budík o dve minúty, zrušiť ho,
+vypnúť, (a) zapnúť v tej minúte, (b) zapnúť o päť minút.
 
 ## 7. Nástroje
 

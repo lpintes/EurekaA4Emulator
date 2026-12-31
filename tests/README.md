@@ -251,7 +251,13 @@ them on the same diskette.
   opcode fetch waits max(board, MWI), any other access MWI (HANDOFF 6.59).
   Mutation-checked, five ways.  `nasobenie=` runs all 262,144 cases of the
   Z180's MLT on the bare core and checks that the flags are left alone --
-  ZEXDOC does not know the instruction (HANDOFF 6.60);
+  ZEXDOC does not know the instruction (HANDOFF 6.60).  `hodiny=` drives the
+  clock chip through its ports as a real Eureka answered CLKTEST (HANDOFF
+  6.63): status flags whatever the mask says, bit 7 only with the mask and the
+  interrupt enable, the hour masked by bit 6, a directly written matching
+  alarm reported once and a half written one not at all.  `budik` adds that a
+  switched-off machine is not woken while the enable is off.
+  Mutation-checked, each rule on its own;
 - `rtc` first checks that F2 announces the time: the hours, then the minutes
   once the hours have been said.  Both are spoken from the conversion buffer
   by `.spconv`, not by `.speak`, so a speech capture that loses that entry

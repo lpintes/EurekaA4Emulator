@@ -254,7 +254,10 @@ void EurekaMachine::UpdateM1Wait() {
 
 bool EurekaMachine::WakeOnAlarm() {
   if (!poweredOff_) return false;
-  if ((rtcMask_ & hw::kRtcEventAlarm) == 0) return false;
+  // The same pin that sets status bit 7, so it needs the same two enables.
+  if ((rtcMask_ & hw::kRtcEventAlarm) == 0 ||
+      (rtcCommand_ & hw::kRtcCommandInterrupt) == 0)
+    return false;
   const std::array<uint8_t, 8> now = CurrentRtcRegisters();
   const bool matched = RtcAlarmMatches(now);
   const bool edge = matched && !rtcAlarmMatched_;
@@ -481,11 +484,16 @@ void EurekaMachine::SampleRtc() const {
 // writer at 0DA5B stores 80h into the hundredths and the day of week always,
 // and into the seconds unless C43Fh says the alarm wants them, so an alarm for
 // 7:30 really means "any second of that minute".  The registers are binary and
-// never exceed 99, so bit 7 cannot collide with a real value.
+// never exceed 99, so bit 7 cannot collide with a real value.  The hour is
+// masked by bit 6 instead.  Masked hundredths are simply ignored, not compared
+// as 00: a real Eureka rang once, not every second (HANDOFF 6.63).
 bool EurekaMachine::RtcAlarmMatches(const std::array<uint8_t, 8>& now) const {
-  for (unsigned index = 0; index < hw::kRtcRegisters; ++index)
-    if ((rtcRam_[index] & hw::kRtcAlarmIgnore) == 0 && rtcRam_[index] != now[index])
+  for (unsigned index = 0; index < hw::kRtcRegisters; ++index) {
+    const uint8_t ignore = index == hw::kRtcHour ? hw::kRtcHourAlarmIgnore
+                                                 : hw::kRtcAlarmIgnore;
+    if ((rtcRam_[index] & ignore) == 0 && rtcRam_[index] != now[index])
       return false;
+  }
   return true;
 }
 
@@ -534,13 +542,16 @@ void EurekaMachine::UpdateRtcEvents() {
   if (matched && !rtcAlarmMatched_) events |= hw::kRtcEventAlarm;
   rtcAlarmMatched_ = matched;
 
-  // Appendix H: a status bit stands for an event "in rtc_mask", and bit 7 says
-  // an interrupt happened whatever rtc_command's enable bit says -- so the
-  // mask gates the bits and the command register does not.
-  const uint8_t fired =
-      static_cast<uint8_t>(events & rtcMask_ & hw::kRtcEventMask);
-  if (fired != 0)
-    rtcStatus_ |= static_cast<uint8_t>(fired | hw::kRtcInterrupted);
+  // The flags record events whether or not anybody enabled them; bit 7 says
+  // the interrupt line was asserted, which takes the mask and rtc_command's
+  // enable bit.  Measured on a real Eureka against Appendix H, which has it
+  // the other way round (HANDOFF 6.63).  The ROM's own decisions test bit 0
+  // only (180C2, 1D354).  0DAA8 copies the rest into rtc_mask, harmlessly:
+  // it writes rtc_command 0Ch next, so nothing can assert the line.
+  rtcStatus_ |= static_cast<uint8_t>(events & hw::kRtcEventMask);
+  if ((events & rtcMask_ & hw::kRtcEventMask) != 0 &&
+      (rtcCommand_ & hw::kRtcCommandInterrupt) != 0)
+    rtcStatus_ |= hw::kRtcInterrupted;
 }
 
 uint8_t EurekaMachine::ReadRtc(uint16_t port) const {
@@ -1001,13 +1012,20 @@ void EurekaMachine::WritePort(z80* cpu, uint16_t port, uint8_t value) {
     case hw::kRtcRamBase + 2: case hw::kRtcRamBase + 3:
     case hw::kRtcRamBase + 4: case hw::kRtcRamBase + 5:
     case hw::kRtcRamBase + 6: case hw::kRtcRamBase + 7:
-      machine->rtcRam_[port & (hw::kRtcRegisters - 1)] = value;
-      // Re-read the comparator without firing anything.  The firmware writes
-      // the eight alarm registers one at a time (0DA5B), and a stale field
-      // half way through that sequence can match by accident; letting that
-      // count as the match would eat the rising edge the real alarm needs.
-      machine->rtcAlarmMatched_ =
-          machine->RtcAlarmMatches(machine->CurrentRtcRegisters());
+      machine->rtcRam_[port & (hw::kRtcRegisters - 1)] =
+          (port & (hw::kRtcRegisters - 1)) == hw::kRtcHour
+              ? static_cast<uint8_t>(value & hw::kRtcHourRamMask)
+              : value;
+      // An alarm written to match the running time does ring (measured,
+      // HANDOFF 6.63), so a write never marks the comparator as already seen;
+      // it only clears the mark once the contents stop matching.  The firmware
+      // writes the eight registers one at a time (0DA5B), so the comparison
+      // is put off until the writing has stopped: a half written alarm that
+      // happens to match must not ring.  What the chip does with one is not
+      // measured.
+      if (!machine->RtcAlarmMatches(machine->CurrentRtcRegisters()))
+        machine->rtcAlarmMatched_ = false;
+      machine->rtcNextPoll_ = machine->cycles_ + kCpuHz / 200;
       return;
     // Neither of these is a clock register.  They used to land in io_[90h] and
     // io_[91h], the same cells the hour and minute counters use, which stayed

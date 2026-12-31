@@ -6,6 +6,10 @@ A4ROM*
 # Odvodené zvukové súbory sa dajú kedykoľvek vyrobiť z tools/melodies.py
 audio/
 
+# Prichádzajúce podklady od testerov: nahrávky, balíky a cudzí materiál,
+# ktorý sa nedistribuuje. Prevzaté z nich patrí do repozitára až po overení.
+podklady/
+
 # Výstup zostavenia: build/ sú medzivýstupy, bin/ hotové EXE
 build/
 bin/

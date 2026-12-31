@@ -1,0 +1,67 @@
+CLKTEST - test hodin Eureky A4
+==============================
+
+K čemu to je
+------------
+
+Emulátor Eureky a katalogový list hodinového obvodu se v několika věcech
+rozcházejí. Kdo má pravdu, může říct jen skutečná Eureka. Program si hodiny
+vyzkouší a výsledky zapíše do souboru na disketu.
+
+
+Než začneš
+----------
+
+- Na skutečné Eurece už běžel (30. 12. 2026), dvakrát po sobě, a budík po
+  něm zůstal nastavený správně.
+- Čas ani datum nemění. Na chvíli přepíše nastavení budíku a na konci ho
+  obnoví z diáře.
+- V nejhorším případě by se mohlo ztratit nastavení budíku nebo odbíjení.
+  Proto si poznamenej, co máš nastavené.
+- Během několika příštích minut by neměl zvonit žádný budík.
+- Pokud chceš pomoct ověřit i obnovení budíku, nastav si před testem budík
+  o pár hodin dopředu a po testu zkontroluj, že tam je.
+- Program je pro běžnou Eureku. Na anglické verzi Advanced se sám odmítne
+  spustit.
+
+
+Postup
+------
+
+1. Zkopíruj CLKTEST.COM na disketu pro Eureku. Disketa nesmí být chráněná
+   proti zápisu.
+2. Vlož disketu, v hlavním menu stiskni Shift+F7, napiš CLKTEST a potvrď
+   Enterem.
+3. Uslyšíš: "Test hodin. Trva asi pul minuty. Nic nemackej, dokud neuslysis
+   konec."
+4. Nic nemačkej. Asi půl minuty bude ticho, klávesnice nereaguje. To je
+   v pořádku.
+5. Na konci uslyšíš "Konec" s informací o budíku a potom název souboru
+   s výsledkem, například "Vysledek je v souboru CLK00 TXT".
+6. Spusť program ještě jednou. Druhý výsledek bude v CLK01.TXT, první se
+   nepřepíše.
+
+
+Co může zaznít místo toho
+-------------------------
+
+- "Konec. Vypni a zapni Eureku, obnovi se budik." Udělej to.
+- "Konec. Zkontroluj si budik, neni jako predtim." Zkontroluj ho a napiš
+  nám to.
+- "Hodiny nebezi. Vypni a zapni Eureku." Udělej to a napiš nám to.
+- "Vysledek se nepodarilo ulozit." Zkontroluj ochranu proti zápisu a volné
+  místo na disketě a zkus to znovu.
+- Ticho déle než dvě minuty: program se zasekl. Čtyři šipky nezaberou, vypni
+  Eureku vypínačem a znovu zapni. Napiš nám, na čem skončil.
+
+
+Co poslat zpátky
+----------------
+
+- Soubory CLK00.TXT a CLK01.TXT z každé Eureky. Pokud máš dvě, nepomíchej
+  je: přejmenuj je nebo je pošli zvlášť a napiš, které patří ke které.
+- Jestli budík po testu zůstal tak, jak byl.
+- Cokoli, co se chovalo divně, třeba nečekané pípnutí, odbíjení, hlášení
+  z diáře nebo vypnutí.
+
+Díky!

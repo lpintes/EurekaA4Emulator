@@ -2786,6 +2786,119 @@ bool CheckAnnouncesTime(EurekaMachine& machine) {
   return false;
 }
 
+// The clock chip as a real Eureka showed it (CLKTEST, HANDOFF 6.63), driven
+// through its ports while the processor sits on DI; JR $ so that the firmware
+// cannot read the status away.  The clock is the host's: it is put in the
+// middle of an hour and moved by whole seconds instead of being waited for.
+bool CheckRtcChip(EurekaMachine& machine) {
+  constexpr uint16_t kScratch = 0x8000;
+  constexpr uint8_t kArmed = 0x1c, kQuiet = 0x0c;  // the ROM's two commands
+  constexpr uint8_t kAny = hw::kRtcAlarmIgnore;
+  machine.Reset();
+  Grind(machine, 12'000'000);
+  machine.debug_poke(kScratch, 0xf3);      // di
+  machine.debug_poke(kScratch + 1, 0x18);  // jr $
+  machine.debug_poke(kScratch + 2, 0xfe);
+  machine.debug_set_pc(kScratch);
+
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+  localtime_s(&local, &now);
+  int64_t offset = (30 - local.tm_min) * 60 + (30 - local.tm_sec);
+  machine.SetRtcOffset(offset);
+  const uint8_t hour = machine.debug_rtc_now()[hw::kRtcHour];
+  const uint8_t wrong = static_cast<uint8_t>((hour + 5) % 24);
+
+  auto run = [&machine](uint64_t cycles) {
+    const uint64_t end = machine.cycles() + cycles;
+    while (machine.cycles() < end) machine.Step();
+  };
+  // Long enough for several polls, and for the pause after an alarm write.
+  auto settle = [&run] { run(EurekaMachine::kCpuHz / 50); };
+  auto status = [&machine] { return machine.debug_in(hw::kRtcStatus); };
+  auto alarm = [&machine](uint8_t hourValue, uint8_t minute) {
+    const uint8_t values[] = {kAny, hourValue, minute, kAny,
+                              kAny, kAny,      kAny,   kAny};
+    for (unsigned i = 0; i < hw::kRtcRegisters; ++i)
+      machine.debug_out(static_cast<uint16_t>(hw::kRtcRamBase + i), values[i]);
+  };
+  bool ok = true;
+  auto fail = [&ok](const std::string& what) {
+    std::cout << "  hodiny: " << what << "\n";
+    ok = false;
+  };
+  // The status left by one second passing.
+  auto tick = [&](uint8_t mask, uint8_t command) {
+    machine.debug_out(hw::kRtcMask, mask);
+    machine.debug_out(hw::kRtcCommand, command);
+    settle();
+    status();
+    machine.SetRtcOffset(++offset);
+    settle();
+    return status();
+  };
+
+  alarm(wrong, kAny);
+  uint8_t got = tick(0, kQuiet);
+  if (!(got & hw::kRtcEventSecond))
+    fail("pri nulovej maske chyba stavovy bit sekundy");
+  if (tick(hw::kRtcEventSecond, kQuiet) & hw::kRtcInterrupted)
+    fail("bit 7 bez povoleneho prerusenia");
+  if (!(tick(hw::kRtcEventSecond, kArmed) & hw::kRtcInterrupted))
+    fail("bit 7 chyba s maskou aj povolenim");
+  if (tick(0, kArmed) & hw::kRtcInterrupted) fail("bit 7 bez masky");
+
+  // Each candidate follows an alarm that does not match, so it is a new match.
+  struct Case {
+    const char* name;
+    uint8_t written;
+    bool rings;
+  };
+  const Case cases[] = {
+      {"spravna hodina", hour, true},
+      {"zla hodina", wrong, false},
+      {"zla s bitom 6", static_cast<uint8_t>(wrong | 0x40), true},
+      {"zla s bitom 7", static_cast<uint8_t>(wrong | 0x80), false},
+  };
+  machine.debug_out(hw::kRtcMask, 0);
+  for (const Case& test : cases) {
+    alarm(wrong, kAny);
+    settle();
+    status();
+    alarm(test.written, kAny);
+    settle();
+    if (bool(status() & hw::kRtcEventAlarm) != test.rings)
+      fail(std::string("budik, ") + test.name);
+    const uint8_t stored = machine.debug_rtc_ram(hw::kRtcHour);
+    if (stored != (test.written & hw::kRtcHourRamMask))
+      fail(std::string("register hodiny, ") + test.name);
+  }
+
+  // Once, although the hundredths are masked and the match goes on.
+  alarm(wrong, kAny);
+  settle();
+  status();
+  alarm(hour, kAny);
+  settle();
+  status();
+  machine.SetRtcOffset(++offset);
+  settle();
+  if (status() & hw::kRtcEventAlarm) fail("budik sa opakuje kazdu sekundu");
+
+  // Half written it matches, finished it does not: nothing may ring.
+  alarm(wrong, kAny);
+  settle();
+  status();
+  machine.debug_out(hw::kRtcRamBase + hw::kRtcHour, hour);
+  run(EurekaMachine::kCpuHz / 1000);
+  machine.debug_out(hw::kRtcRamBase + hw::kRtcMinute, 31);
+  settle();
+  if (status() & hw::kRtcEventAlarm) fail("napoly zapisany budik zazvonil");
+
+  machine.SetRtcOffset(0);
+  return ok;
+}
+
 // The alarm, end to end: set one in the clock and calendar application and
 // then let the clock reach it.
 //
@@ -2934,6 +3047,14 @@ bool CheckAlarmWake(EurekaMachine& machine) {
   // clock is the host's, so reaching that instant is a jump, not a wait.
   machine.SetRtcOffset(static_cast<int64_t>(target - target % 60 + 10 -
                                             std::time(nullptr)));
+  // The interrupt line needs rtc_command's enable bit as well as the mask.
+  machine.debug_out(hw::kRtcCommand, 0x0c);
+  const bool wokenDisabled = machine.WakeOnAlarm();
+  machine.debug_out(hw::kRtcCommand, 0x1c);
+  if (wokenDisabled) {
+    std::cout << "  stroj sa zobudil bez povoleneho prerusenia\n";
+    return false;
+  }
   if (!machine.WakeOnAlarm()) {
     std::cout << "  WakeOnAlarm() nezobudilo stroj na nastaveny cas\n";
     return false;
@@ -3706,10 +3827,11 @@ int wmain(int argc, wchar_t** argv) {
     const bool line = CheckPhoneLine(*machine);
     const bool extra = CheckExtraRam(*machine);
     const bool drive = CheckDriveTiming(*machine);
+    const bool clock = CheckRtcChip(*machine);
     const bool passed = settles && aliases && internal && readback &&
                         highByte && blockFlags && multiply && waits &&
                         refresh && sampling && mirror && line && extra &&
-                        drive;
+                        drive && clock;
     std::cout << (passed ? "PASS" : "FAIL") << " mode=DC"
               << " ticho=" << (settles ? "ok" : "chyba")
               << " porty=" << (aliases ? "ok" : "chyba")
@@ -3724,7 +3846,8 @@ int wmain(int argc, wchar_t** argv) {
               << " zrkadlo=" << (mirror ? "ok" : "chyba")
               << " linka=" << (line ? "ok" : "chyba")
               << " banka4=" << (extra ? "ok" : "chyba")
-              << " mechanika=" << (drive ? "ok" : "chyba") << "\n";
+              << " mechanika=" << (drive ? "ok" : "chyba")
+              << " hodiny=" << (clock ? "ok" : "chyba") << "\n";
     return passed ? 0 : 1;
   }
 
