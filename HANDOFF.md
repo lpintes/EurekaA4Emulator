@@ -5480,9 +5480,10 @@ Strata fokusu preto zostáva taká, ako bola: držané klávesy sa pustia
 
 ### 6.63 Hodiny ICM7170: model sa v štyroch bodoch líši od datasheetu
 
-**Otvorené (`ea4-i88`), kód sa nemenil.** Podnet je rozbor od Jiřího Zadražila
-(27. 10. 2026, `podklady/`, mimo gitu). Jeho tvrdenia sú tu overené znova;
-na skutočnej Eurece **nič z toho zmerané nie je**.
+**Otvorené (`ea4-i88`): zmerané na skutočnej Eurece, kód sa zatiaľ nemenil.**
+Podnet je rozbor od Jiřího Zadražila (27. 10. 2026, `podklady/`, mimo gitu).
+Jeho tvrdenia sú tu overené znova; meranie z 30. 12. 2026 je na konci sekcie
+a **rozhoduje pred datasheetom aj manuálom**.
 
 **Obvod je doložený.** `SERVICE.3` na vývojárskych disketách: „U17
 (ICM7170)“. Datasheet v repozitári nie je; čítaný bol Intersil FN3019
@@ -5534,10 +5535,9 @@ vždy skutočné. Potom `rtc_mask` = `01h` a `rtc_command` = `1Ch`. Vetva pri
 **Meranie: `tools/clktest/CLKTEST.COM`** pokrýva všetky štyri body naraz.
 Masku si zapisuje sám, do počítadiel `90h`–`97h` nepíše, na konci vráti
 alarmové registre a zavolá `schedule_alarm`. Riadky výsledku a čo v nich
-ktorý model dáva, sú v `tools/README.md`. **Na skutočnej Eurece zatiaľ
-nebežal.**
+ktorý model dáva, sú v `tools/README.md`.
 
-Overený je len v emulátore (30. 12. 2026). S naším modelom dá jeho hodnoty,
+Najprv bol overený v emulátore (30. 12. 2026). S naším modelom dá jeho hodnoty,
 s dočasnou kópiou zdrojákov prerobenou podľa datasheetu (tu vymenované body
 a okamžitá zhoda po zápise alarmu) sa všetky riadky, kde sa modely majú
 líšiť, zmenili. Budík nastavený na 23:30 bol po behu v alarmových registroch
@@ -5550,6 +5550,47 @@ ktorý sa už v tej chvíli zhoduje, preto u nás nič neohlási (riadok `M1`);
 podľa datasheetu by sa zhodoval ďalšiu sekundu. **Netýka sa to preukázateľne
 budíka nastaveného v hodinách Eureky** — čo ROM zapíše pre práve bežiacu
 minútu, zmerané nie je.
+
+#### Meranie na skutočnej Eurece (30. 12. 2026)
+
+Luboš Krejča pustil `CLKTEST` dvakrát (`podklady/clk00.txt`, `clk01.txt`).
+Oba behy dávajú to isté okrem časov. Prvý:
+
+```
+OLD=800D00800C1E1A80 NOW=200C130E0C1E1A02
+F0 C=0C M=00 A=8011808080808080 ST=0E N=00
+F1 C=0C M=00 A=000C808080808080 ST=0F N=02 1000 1100
+B1 C=0C M=02 A=8011808080808080 ST=06 N=00
+B2 C=1C M=02 A=8011808080808080 ST=8E N=00
+B3 C=1C M=00 A=8011808080808080 ST=06 N=00
+H1 C=0C M=01 A=000C808080808080 ST=0F N=02 1300 1400
+H2 C=0C M=01 A=0011808080808080 ST=0E N=00
+H3 C=0C M=01 A=0051808080808080 ST=0F N=01 1700
+H4 C=0C M=01 A=0011808080808080 ST=0E N=00
+M1 C=0C M=01 A=800C808080808080 ST=0F N=01 194F
+M2 C=0C M=01 A=000C808080808080 ST=0F N=03 1E00 1F00 2000
+M3 C=0C M=01 A=500C808080808080 ST=0F N=03 2050 2150 2250
+NEW=800D00800C1E1A80
+```
+
+Čo z toho platí o obvode:
+
+- **Bod 1 potvrdený.** `H3` (bit 6) budík ohlási, `H4` (bit 7) nie. Bit 7 sa
+  do registra hodiny navyše **vôbec neuloží**: zapísané `91h` sa číta ako
+  `11h` (u nás `92h`, hodina behu bola o jednu iná).
+- **Bod 2 vyvrátený.** `M1` ohlási budík raz a nie každú sekundu pri
+  stotinách `00`, takže zamaskované stotiny sa ignorujú, ako u nás.
+- **Priamy zápis už zhodného budíka sa ohlási raz, hneď** (`M1` `N=01` pri
+  prvom čítaní; u nás `N=00`). Pohltenie zhody pri zápise je teda nesprávne
+  aspoň pre takýto zápis.
+- **Bod 3 potvrdený.** `F0` a `F1` nastavujú stavové bity pri nulovej maske.
+  Príloha H (`IOPORT.H`) tu pre skutočný obvod neplatí.
+- **Bod 4 potvrdený podľa datasheetu.** Bit 7 je nastavený len v `B2`; v `B1`
+  s nepovoleným prerušením nie. Ani toto nesedí s prílohou H.
+
+Budík bol po oboch behoch v registroch obnovený (`NEW` = `OLD`). Meraný je
+**jeden stroj** (nevieme, ktorá z jeho dvoch Eureiek). Čo si Luboš všimol
+počas behu, zapísané nemáme.
 
 ## 7. Nástroje
 

@@ -53,7 +53,9 @@ emulátor nemodeluje; overené sú mutáciou.
 
 `CLKTEST.COM` (zdroják `clktest.s`, zostaví `build.sh` ako pri `dumprom`)
 zisťuje to, v čom sa datasheet ICM7170 a model emulátora líšia (HANDOFF
-6.63). **Na skutočnej Eurece zatiaľ nebežal**, len v emulátore. `NAVOD.txt`
+6.63). Na skutočnej Eurece bežal 30. 12. 2026; výsledky a čo z nich platí sú
+v HANDOFF 6.63. „My“ a „datasheet“ nižšie sú očakávania spred merania.
+`NAVOD.txt`
 je český návod pre toho, kto ho na stroji púšťa; posiela sa spolu s COM.
 
 Spustenie: skopírovať na disketu Eureky, Shift+F7, `CLKTEST`. Trvá asi pol
