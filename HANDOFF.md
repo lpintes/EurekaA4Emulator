@@ -5690,12 +5690,16 @@ boli prečítané a COM sa z nich postaví bajt na bajt
   nuluje. Pri RLD a RRD sa neprejavili vôbec a zostali, ako boli.
 - **Pôvod výpisu:** Eureka Luboša Krejču. Balík hovorí len „Lubošova“;
   majiteľ potvrdil (30. 12. 2026), že iný Luboš v komunite teraz nie je.
-  `EUCPU2.COM` je od toho dňa pripravený spolu s `CLKTEST.COM` (6.63) na
-  obe jeho Eureky (`ea4-7er`).
 
-**Ako posúdiť nový výpis:** všetky riadky `DAA8` a `CCF RAW` porovnať
-s prvým výpisom a pri všetkých štyroch inštrukciách čakať `BAD180=0000`.
-`BAD80` pri DAA má byť tiež nula, pri ostatných nie.
+**Potvrdené druhým meraním** (`ea4-7er` zavretý). Luboš pustil náš balík
+s `EUCPU2.COM` dvakrát (30. 12. 2026, `podklady/ecpu00.txt` a `ecpu01.txt`).
+Ten istý program v opravenom emulátore s diskom cez ovládač z ROM
+(`EA4_BEZ_SKRATKY`) a s hodinami dočasnej kópie odvodenými od cyklov dal **všetkých
+592 riadkov zhodných**, okrem čítaní hodín a časov. `DCNTL` pri štarte je na
+oboch `3Ah` (so skratkou BIOS-u `38h`, lebo ovládač nebežal). Tri časované
+slučky trvajú na oboch 1,38, 1,64 a 1,73 s v medziach 0,01 s, takže čakacie
+stavy (6.59) sedia tiež. Či to bola iná z jeho dvoch Eureiek než prvý raz,
+nevieme.
 
 **Prejaví sa to?** Vo vstavanom softvéri pravdepodobne nie, ale skúška bola
 tenká: `sweep` každú funkciu len otvoril a stlačil Escape, v BASICu boli
