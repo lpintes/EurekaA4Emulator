@@ -44,6 +44,12 @@ struct z80 {
   bool halted : 1;
   bool int_pending : 1, nmi_pending : 1;
 
+  // Opt in to the Eureka's measured CCF/DAA/RLD/RRD semantics.  Separate
+  // from traps: z80_init leaves this off for the legacy bare-core ZEXDOC
+  // checks, while Machine enables it.  This is not a complete CPU-model
+  // switch; all other instruction behaviour and timing remain unchanged.
+  bool z180_alu : 1;
+
   // Z180 undefined op code trap (UM005004 p. 70-71).  Off, an undefined code
   // runs as it would on a Z80, which is what ZEXDOC checks on the bare core.
   // On, it pushes the PC and jumps to 0000h, and trap says which byte was

@@ -46,3 +46,7 @@ tools/clktest/CLKTEST.COM binary
 # kontroluje. Konverzia koncov riadkov by ich zmenila a s nimi aj ich SHA-256,
 # ktorými sú v HANDOFF doložené. Posledné z toho istého dôvodu ako vyššie.
 tools/eutest/stroj/*.TXT -text
+
+# Výpis EUCPU2 zo skutočnej Eureky (HANDOFF 6.64), z toho istého dôvodu.
+tools/eucpu2/stroj/*.TXT -text
+tools/eucpu2/EUCPU2.COM binary

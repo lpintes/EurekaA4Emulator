@@ -1,0 +1,49 @@
+EUCPU2 - test procesoru Eureky A4
+=================================
+
+K čemu to je
+------------
+
+Některé instrukce procesoru se na skutečné Eurece chovají jinak než
+u procesoru Z80. Program je na stroji vyzkouší a výsledky zapíše do souboru
+na disketu. Z procesoru a hodin jen čte.
+
+
+Než začneš
+----------
+
+- Trvá asi deset minut. Připoj napájení, ať test nepřeruší slabý
+  akumulátor.
+- Na disketě musí být volných aspoň 100 KB a nesmí být chráněná proti
+  zápisu.
+
+
+Postup
+------
+
+1. Zkopíruj EUCPU2.COM na disketu pro Eureku.
+2. V hlavním menu stiskni Shift+F7, napiš EUCPU2 a potvrď Enterem.
+3. Na začátku zazní jméno protokolu, například "Protokol: ECPU00.TXT".
+4. Nic nemačkej. Test projde dvakrát a průběžně hlásí, co dělá.
+5. Skončil, až uslyšíš "EUCPU2 HOTOVO. Oba pruchody skoncily. Protokol je
+   ulozen."
+6. Stačí jedno spuštění na každé Eurece.
+
+
+Když se něco pokazí
+-------------------
+
+- "CHYBA: ..." - program skončil. Pošli protokol, i když je neúplný, a napiš,
+  co zaznělo.
+- "Casovani vynechano" není chyba, test pokračuje.
+- Když se delší dobu nic neděje a nezazní konec, vypni Eureku, znovu ji
+  zapni a napiš nám, co zaznělo naposledy. Protokol i tak pošli.
+
+
+Co poslat zpátky
+----------------
+
+- Soubor ECPU00.TXT (nebo s vyšším číslem) z každé Eureky. Nepomíchej je:
+  přejmenuj je nebo je pošli zvlášť a napiš, které patří ke které.
+
+Díky!

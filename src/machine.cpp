@@ -232,6 +232,7 @@ void EurekaMachine::PowerOn() {
   refreshTimer_ = 0;
   z80_init(&cpu_);
   UpdateM1Wait();
+  cpu_.z180_alu = true;
   cpu_.z180_traps = true;
   cpu_.read_byte = ReadMemory;
   cpu_.write_byte = WriteMemory;

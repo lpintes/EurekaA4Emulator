@@ -257,7 +257,12 @@ them on the same diskette.
   interrupt enable, the hour masked by bit 6, a directly written matching
   alarm reported once and a half written one not at all.  `budik` adds that a
   switched-off machine is not woken while the enable is off.
-  Mutation-checked, each rule on its own;
+  Mutation-checked, each rule on its own.  `alu=` runs CCF, DAA,
+  RLD and RRD on the machine and compares them with what a physical Eureka
+  did: 16 CCF rows and a digest of all 2048 DAA results from its log, and for
+  the rotates S, Z and P of the byte left in memory (HANDOFF 6.64).
+  Mutation-checked, five ways: each instruction put back to the Z80 rule, and
+  the machine not asking for the Z180 one;
 - `rtc` first checks that F2 announces the time: the hours, then the minutes
   once the hours have been said.  Both are spoken from the conversion buffer
   by `.spconv`, not by `.speak`, so a speech capture that loses that entry

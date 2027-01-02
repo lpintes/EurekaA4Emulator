@@ -126,6 +126,21 @@ diag_probe ROM DISK seq 6000000000 kD6 . EUTEST13~ @TEST_COMPLETE . . ram
 `kD6` je Shift+F7, spustenie programu z diskety. `ram` na konci disketu
 zapíše do priečinka a až potom vymení; bez neho výpis v priečinku nebude.
 
+## `eucpu2/` — inštrukcie procesora na skutočnej Eurece
+
+Autor je Jiří Zadražil (balík z 11. 11. 2026, licencia MIT, HANDOFF 6.64).
+`EUCPU2.COM` prejde CCF, DAA, RLD a RRD, zapíše surové príznaky a počty
+nezhôd voči pravidlám Z80 a Z180 a odmeria tri slučky hodinami stroja.
+
+- `build_eucpu2.py`, `cpu_module.py`, `raw_module.py`, `asm.py` — zdroje,
+  prevzaté doslova. `python build_eucpu2.py --out PRIECINOK` postaví program
+  bajt na bajt (SHA-256 `ab51e9aa…`, overené 31. 12. 2026).
+- `EUCPU2.COM` a český `NAVOD.txt` pre toho, kto ho na stroji púšťa.
+- `stroj/ECPU00.TXT` — výpis z Eureky Luboša Krejču z 30. 12. 2026. Druhý beh
+  v ten deň sa líšil len v čítaniach hodín. Jeho riadky `CCF RAW` a `DAA8`
+  dávajú tie isté hodnoty, aké drží kontrola `alu=` v `integration_test dc`
+  (tá vznikla zo skoršieho výpisu z balíka Jiřího).
+
 Adresy sú vždy **fyzické** (offset v dumpe), nie logické. Prepočet na
 logické závisí od stavu MMU: pri common area 1 s CBR=0Bh platí
 fyzická = logická + B000h.
