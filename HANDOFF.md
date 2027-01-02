@@ -5736,6 +5736,8 @@ V `tools/`, čistý Python 3, bez závislostí. ROM sa berie z `$A4ROM`.
 | `check_io_names.py` | overí `src/eureka_io.h` proti `IOPORT.LIB`, `IOREG.LIB`, `SYSEQU.LIB` a `KB.H` |
 | `drive_steps.py IN OUT T0 T1 KROK…` | vystrihne kroky hlavičky z nahrávky mechaniky a odčíta z nich šum točenia (6.54) |
 | `eutest/` | generátory EUTEST10/13 od Jiřího Zadražila, ich výpisy zo skutočnej Eureky a porovnanie výpisov (6.60) |
+| `clktest/` | `CLKTEST.COM` so zdrojákom: správanie obvodu hodín na skutočnej Eurece (6.63) |
+| `eucpu2/` | `EUCPU2.COM` od Jiřího Zadražila s generátorom a výpisom zo skutočnej Eureky: CCF, DAA, RLD a RRD (6.64) |
 
 Príklad:
 
